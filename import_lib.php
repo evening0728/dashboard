@@ -307,7 +307,7 @@ function artist_genres($tracks) {
 
 // TheAudioDB에서 가수의 장르 가져오기
 function normalize_genre($genre) {
-    $g = mb_strtolower(trim($genre), 'UTF-8');
+    $g = mb_strtolower(trim((string) $genre), 'UTF-8');
 
     if ($g === '') return '기타';
 
@@ -321,19 +321,59 @@ function normalize_genre($genre) {
         return '발라드';
     }
 
-    // R&B
-    if (preg_match('/r\s*&\s*b|rnb|rhythm and blues|soul/', $g)) {
-        return 'R&B';
-    }
-
     // 힙합
-    if (preg_match('/hip[\s-]?hop|rap/', $g)) {
+    if (preg_match('/hip[\s-]?hop|rap|trap/', $g)) {
         return '힙합';
     }
 
+    // R&B
+    if (preg_match('/r\s*&\s*b|rnb|rhythm and blues|neo[\s-]?soul|soul|funk/', $g)) {
+        return 'R&B';
+    }
+
     // 인디
-    if (preg_match('/indie|alternative/', $g)) {
+    if (preg_match('/indie/', $g)) {
         return '인디';
+    }
+
+    // 일렉트로닉
+    if (preg_match('/electronic|edm|house|techno|trance|dubstep|drum and bass|electro/', $g)) {
+        return '일렉트로닉';
+    }
+
+    // 재즈
+    if (preg_match('/jazz|bebop|swing/', $g)) {
+        return '재즈';
+    }
+
+    // 클래식
+    if (preg_match('/classical|orchestral|symphony|opera/', $g)) {
+        return '클래식';
+    }
+
+    // 메탈
+    if (preg_match('/metal|heavy metal|deathcore|metalcore/', $g)) {
+        return '메탈';
+    }
+
+    // 컨트리
+    if (preg_match('/country|folk|bluegrass/', $g)) {
+        return '컨트리';
+    }
+
+    // 레게
+    if (preg_match('/reggae|ska|dancehall/', $g)) {
+        return '레게';
+    }
+
+    // 록
+    if (preg_match('/rock|punk|grunge|alternative rock|post[\s-]?punk/', $g)) {
+        return '록';
+    }
+
+    // 팝
+    if (preg_match('/pop|synth[\s-]?pop|dance[\s-]?pop/', $g)) {
+        return '팝';
     }
 
     return '기타';

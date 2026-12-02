@@ -59,7 +59,7 @@ if (!$got['rows']) finish($got['kind'] . ' 파일이지만 들은 곡이 하나�
 $r = save_rows($conn, $uid, $got['rows']);
 
 require_once 'update_genres.php';
-$genreResult = update_all_genres($conn);
+$genreResult = update_unknown_genres($conn);
 
 // ---------- 4. 결과 알려 주기 ----------
 // 결과 카드(lib.php 의 upload_result_card)가 보여 줄 내용을 세션에 남깁니다.

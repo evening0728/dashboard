@@ -191,24 +191,73 @@ $reason = $artist ? $artist['genre'] . ' 장르를 ' . share($a, $artist['genre'
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 
   // ----- 차트 ----- (인터넷이 안 되어 Chart.js를 못 불러오면 차트만 건너뜁니다)
-  if (window.Chart) {
-  new Chart(document.getElementById('genreChart'), {
-    type: 'pie',
-    data: { labels: J.genres.map(g => g.genre),
-            datasets: [{ data: J.genres.map(g => Number(g.plays)),
-                         backgroundColor: ['#b6a9ee', '#f0dfae', '#f2b9c4', '#a9d8ea', '#c9c9c9', '#b8e0b0', '#f5c99b', '#d9b8e8'] }] },
-    options: { maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
-  });
-  new Chart(document.getElementById('monthChart'), {
-    type: 'bar',
-    data: { labels: J.monthly.map(m => Number(m.ym.slice(5)) + '월'),
-            datasets: [{ data: J.monthly.map(m => Number(m.plays)),
-                         backgroundColor: J.monthly.map((m, i) => i === J.monthly.length - 1 ? '#4a3a9c' : '#d5cdf6') }] },   // 이번 달만 진하게
-    options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-  });
-  } else {
-    document.querySelectorAll('.chart-box').forEach(box => box.textContent = '차트를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');
-  }
+  // ----- 차트 -----
+if (window.Chart) {
+
+    // 실제 청취 기록이 있는 장르만 사용
+    const chartGenres = J.genres.filter(
+    g => Number(g.plays) > 0 &&
+         g.genre !== '기타' &&
+         g.genre !== 'Unknown'
+);
+
+    new Chart(document.getElementById('genreChart'), {
+        type: 'pie',
+        data: {
+            labels: chartGenres.map(g => g.genre),
+            datasets: [{
+                data: chartGenres.map(g => Number(g.plays)),
+                backgroundColor: [
+                    '#b6a9ee', '#f0dfae', '#f2b9c4',
+                    '#a9d8ea', '#c9c9c9', '#b8e0b0',
+                    '#f5c99b', '#d9b8e8', '#9dc9b8',
+                    '#e8a9a9', '#a8b9e8', '#d6c5a8',
+                    '#b8b8b8', '#dddddd'
+                ]
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        boxWidth: 14,
+                        padding: 12
+                    }
+                }
+            }
+        }
+    });
+
+    // 월별 청취 차트 (기존 코드 유지)
+    new Chart(document.getElementById('monthChart'), {
+        type: 'bar',
+        data: {
+            labels: J.monthly.map(m => Number(m.ym.slice(5)) + '월'),
+            datasets: [{
+                data: J.monthly.map(m => Number(m.plays)),
+                backgroundColor: J.monthly.map((m, i) =>
+                    i === J.monthly.length - 1 ? '#4a3a9c' : '#d5cdf6'
+                )
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+
+} else {
+    document.querySelectorAll('.chart-box').forEach(box => {
+        box.textContent = '차트를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+    });
+}
 
   // ----- 공유하기 팝업 -----
   const modal = document.getElementById('share-modal'), toast = document.getElementById('toast');
