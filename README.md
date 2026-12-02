@@ -3,6 +3,9 @@
 청취 기록을 넣으면 많이 들은 장르와 가수를 분석해서, 취향에 맞는 곡·플레이리스트·아티스트를 추천해 주는 웹사이트입니다.
 PHP + MySQL(XAMPP)로 만들었고, 팀장 노트북이 공개 서버 역할을 합니다.
 
+**사이트 주소: https://plop-cloak-degraded.ngrok-free.dev** (고정 주소, 서버를 다시 켜도 그대로)
+처음 들어가면 ngrok 안내 화면이 한 번 나와요 → **Visit Site** 를 누르면 사이트로 넘어갑니다.
+
 ---
 
 ## 1. 팀원 작업 방법 (가장 중요)
@@ -90,9 +93,14 @@ GitHub Secrets (Settings → Secrets and variables → Actions)
 ## 3. 서버 노트북 관리 (팀장용)
 
 ### 사이트 켜기
-1. XAMPP 제어판에서 **MySQL Start**
-2. `서버열기.bat` 더블클릭 → 창에 나온 `https://○○○.trycloudflare.com` 이 공개 주소 (켤 때마다 바뀜)
-3. 검은 창을 닫거나 노트북이 꺼지거나 절전되면 사이트도 꺼집니다.
+1. XAMPP 제어판에서 **MySQL Start** (Apache 는 켜지 않아도 됩니다)
+2. `서버열기_ngrok.bat` 더블클릭 → 검은 창 2개(PHP 서버, ngrok)가 뜹니다. **둘 다 닫지 마세요.**
+3. 공개 주소는 항상 **https://plop-cloak-degraded.ngrok-free.dev** 입니다.
+4. 검은 창을 닫거나 노트북이 꺼지거나 절전되면 사이트도 꺼집니다. 발표 날에는 전원을 꽂고 절전을 꺼 두세요.
+
+> 다른 노트북에서 처음 켤 때는 ngrok 계정 인증이 필요합니다: dashboard.ngrok.com → **Your Authtoken** 의 복사 버튼 →
+> PowerShell 에서 `ngrok config add-authtoken (복사한 토큰)` 한 번 실행. (토큰은 비밀번호와 같으니 공유 금지)
+> 예전 `서버열기.bat`(Cloudflare, 켤 때마다 주소가 바뀜)은 더 이상 쓰지 않습니다.
 
 ### 처음 설치할 때 (이미 완료)
 | 순서 | 할 일 |
@@ -111,6 +119,8 @@ GitHub Secrets (Settings → Secrets and variables → Actions)
 | SSH Permission denied | `SSH_KEY` 가 잘못됨 → `setup_deploy_key.ps1` 다시 실행 후 Secret 교체 |
 | `git` 을 찾을 수 없음 | 노트북에 Git 설치 후 관리자 PowerShell 에서 `Restart-Service sshd` |
 | deploy.bat 에서 fetch 실패 | 저장소가 Private 이면 노트북이 코드를 못 받음 → Public 으로 두기 |
+| 노트북이 꺼져 있을 때 push 해서 반영 안 됨 | 노트북을 켠 뒤 `deploy.bat` 더블클릭 (또는 Actions 에서 **Run workflow**) |
+| 업로드할 때 오류 (`genre_lookup_attempts` 없음) | 브라우저로 `setup.php` 한 번 열기 (없는 테이블만 만들고 기존 데이터는 그대로) |
 
 ---
 
@@ -121,10 +131,17 @@ GitHub Secrets (Settings → Secrets and variables → Actions)
 | 좋아하는 곡 고르기 | 가입 직후 곡을 검색해서 고르면 바로 분석 (파일 없이 시작) |
 | 기록 파일 올리기 | 유튜브(구글 테이크아웃 zip/JSON/HTML), 스포티파이 데이터, 애플 뮤직 CSV, 엑셀 CSV — 종류 자동 인식, 같은 기록은 두 번 안 셈 |
 | 처음 보는 곡 자동 추가 | 장르는 같은 가수의 곡을 보고 정하고, 모르면 '기타' |
+| 장르 자동 조회 | '기타' 가수의 장르를 MusicBrainz·TheAudioDB 에서 찾음. 업로드 때 5명씩, 나머지는 곡 관리의 **장르 자동 조회** 버튼(20명씩) |
+| 왼쪽 메뉴 | 묶음별: 내 음악(내 분석+바로가기, 내 청취 기록) · 둘러보기(인기 차트, 친구와 비교) · 기록 넣기(기록 추가, 스포티파이) · 설정(내 정보) · 관리자(곡 관리, 가상 사용자). 휴대폰에서는 위쪽 가로 메뉴 |
+| 인기 차트 | 전체 사용자 기준 TOP 50(들은 사람 수 순), 장르별·최근 30일·실제 사용자만 필터, 급상승 TOP 10, 전체 재생 |
+| 내 청취 기록 | 내 기록 목록, 제목·가수 검색, 출처(업로드·스포티파이·곡 고르기) 필터, 30줄씩 페이지, 한 줄 지우기 |
+| 친구와 비교 | 내 공유 링크 복사, 친구 링크 붙여 넣어 비교, 최근 비교한 친구·내 링크를 본 친구(일치도 %) |
 | 하이브리드 추천 | ① 취향(장르 70%·가수 30%, 최근 기록일수록 크게) ② 함께 들은 곡(협업 필터링) ③ 가수당 최대 2곡 ④ 곡마다 추천 이유 |
-| 추천 플레이리스트 TOP 3 | 많이 들은 장르별 30곡, 유튜브 전체 재생 |
-| 공유 | 결과 카드를 PNG·링크로 공유, 친구와 취향 비교 |
+| 추천 플레이리스트 TOP 3 | 많이 들은 장르별 30곡, 유튜브 전체 재생 (곡이 10곡 미만인 장르는 제외) |
+| 공유 | 결과 화면의 **취향 저격 아티스트** 카드 → 공유하기 → PNG·링크로 공유, 친구와 취향 비교 |
 | 스포티파이 연결 | 개발 모드라 운영자가 등록한 5명까지만 가능 |
+| 또래 비교 | 가입·내 정보에서 연령대·성별(선택) → 결과 화면에서 같은 연령대·성별 평균과 장르 비교, 연령대별·성별 장르 차트, 또래 인기 곡. 5명 미만 그룹은 숨김, 실제 사용자만/가상 포함 전환 |
+| 가상 사용자 (관리자) | 취향 유형 6가지로 가상 사용자 40·80·120명 생성 (연령대·성별은 유형과 상관없이 고르게) → "함께 들은 곡" 추천이 작동하도록. 아이디 `demo_001` 형식, 로그인 불가, 버튼 하나로 전부 삭제 |
 | 곡 관리 (관리자) | CSV 로 곡 추가, 장르·제목·가수·유튜브 주소 고치기, 중복 곡 합치기, 가수 사진 |
 
 곡 데이터: 기본 500곡 (`songs_basic.csv`, K-POP·발라드·인디·R&B·힙합)
@@ -140,18 +157,28 @@ GitHub Secrets (Settings → Secrets and variables → Actions)
 | `db.php` | DB 연결 |
 | `lib.php` | 분석·추천 함수, 업로드 결과 카드, 대기 화면 |
 | `import_lib.php` | 여러 플랫폼 기록 파일 읽기, 곡 찾기·자동 추가, 중복 방지 저장 |
-| `setup.php` | 테이블 생성 + 기본 데이터 (여러 번 열어도 안전) |
+| `setup.php` | 테이블 7개 생성 + 기본 데이터 (여러 번 열어도 안전) |
 | `index.php` / `login.php` / `logout.php` | 메인, 로그인·회원가입, 로그아웃 |
 | `add.php` / `pick.php` | 청취 기록 추가 화면, 좋아하는 곡 고르기 저장 |
 | `upload.php` | 기록 파일 올리기 |
+| `update_genres.php` | '기타' 가수 장르 자동 조회 (업로드·곡 관리에서 사용) |
+| `reclassify_genres.php` | 모든 가수 장르 다시 조회 (관리자, 10분 가까이 걸리고 사이트가 멈춤 → 주의) |
 | `result.php` | 분석 결과 화면 |
 | `share.php` | 공유 링크 화면 (취향 비교) |
 | `play.php` | 재생 버튼 → 기록 1회 추가 후 유튜브 이동 |
 | `songs.php` / `add_music.php` | 곡 관리 (관리자) |
+| `charts.php` | 인기 차트 |
+| `history.php` | 내 청취 기록 (검색·페이지·한 줄 삭제) |
+| `friends.php` | 친구와 비교 (share_views 테이블) |
+| `profile.php` | 내 정보 (연령대·성별) |
+| `peers.php` | 또래 비교 계산 (그룹 평균 장르 비율, 또래 인기 곡) |
+| `demo_users.php` | 가상 사용자 만들기·지우기 (관리자, 협업 필터링 확인용) |
 | `reset.php` | 내 청취 기록 지우기 |
 | `spotify*.php` | 스포티파이 연결 |
 | `style.css` | 화면 디자인 |
 | `songs_basic.csv` | 기본 곡 500곡 (제목, 가수, 장르, 유튜브 주소) |
+| `docs/AI_HANDOFF.md` | 다른 AI(ChatGPT 등)에게 붙여 넣으면 이 프로젝트를 이어서 작업할 수 있는 인수인계 문서 |
+| `서버열기_ngrok.bat` | 서버 켜기 (PHP 서버 + ngrok 고정 주소) |
 | `deploy.bat` | 서버 배포 스크립트 (GitHub Actions 가 실행) |
 | `.github/workflows/deploy.yml` | 자동 배포 설정 |
 | `setup_ssh.ps1` / `setup_deploy_key.ps1` | 서버 노트북 SSH·배포 키 설정 (처음 한 번) |

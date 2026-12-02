@@ -53,14 +53,9 @@ $csrf = sp_csrf();
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="spotify_connect.css?v=3">
 </head>
-<body>
+<body class="has-nav">
+<?php side_nav($conn, 'spotify'); ?>
 <main class="sp-page">
-
-    <nav class="sp-nav">
-        <a href="result.php">← 내 대시보드</a>
-        <span><?= h($_SESSION['name'] ?? $uid) ?>님</span>
-        <a href="logout.php">로그아웃</a>
-    </nav>
 
     <?php flash(); ?>
 

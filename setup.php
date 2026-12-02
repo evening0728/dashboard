@@ -23,7 +23,7 @@ if (isset($_GET['reset']) && !setup_admin($conn)) {
     exit('<meta charset="utf-8"><p>전부 지우기는 관리자(admin)로 로그인한 뒤에만 할 수 있어요.</p><p><a href="login.php">관리자 로그인</a> 후 다시 열어 주세요 · <a href="index.php">메인으로</a></p>');
 }
 if (isset($_GET['reset'])) {
-    foreach (['shares', 'plays', 'artists', 'tracks', 'users'] as $t) $conn->query("DROP TABLE IF EXISTS $t");
+    foreach (['share_views', 'genre_lookup_attempts', 'shares', 'plays', 'artists', 'tracks', 'users'] as $t) $conn->query("DROP TABLE IF EXISTS $t");
     $log[] = '기존 테이블을 모두 지웠습니다.';
 }
 
@@ -37,6 +37,10 @@ $conn->query("CREATE TABLE IF NOT EXISTS users (
 if (!$conn->query("SHOW COLUMNS FROM users LIKE 'spotify_refresh'")->num_rows) {
     $conn->query("ALTER TABLE users ADD COLUMN spotify_refresh VARCHAR(255) NULL, ADD COLUMN spotify_synced DATETIME NULL");
     $log[] = 'users 테이블에 스포티파이 연결 칸을 추가했습니다.';
+}
+if (!$conn->query("SHOW COLUMNS FROM users LIKE 'age_group'")->num_rows) {
+    $conn->query("ALTER TABLE users ADD COLUMN age_group VARCHAR(10) NULL, ADD COLUMN gender VARCHAR(10) NULL");
+    $log[] = 'users 테이블에 연령대(age_group)·성별(gender) 칸을 추가했습니다.';
 }
 if (!$conn->query("SHOW COLUMNS FROM users LIKE 'is_admin'")->num_rows) {
     $conn->query("ALTER TABLE users ADD COLUMN is_admin TINYINT(1) NOT NULL DEFAULT 0");
@@ -80,7 +84,21 @@ $conn->query("CREATE TABLE IF NOT EXISTS shares (
     created_at DATETIME NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
-$log[] = '테이블 5개(users, tracks, plays, shares, artists)를 확인했습니다.';
+// 장르 자동 조회(update_genres.php) 기록: 한 번 조회한 가수는 다시 조회하지 않도록 결과를 남깁니다.
+$conn->query("CREATE TABLE IF NOT EXISTS genre_lookup_attempts (
+    artist       VARCHAR(255) NOT NULL PRIMARY KEY,   -- 조회한 가수
+    status       VARCHAR(20)  NOT NULL,               -- success(찾음) / failed(못 찾음)
+    genre        VARCHAR(50)  NULL,                   -- 찾은 장르
+    attempted_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+// 친구와 비교: 누가 누구의 공유 링크를 봤는지 (lib.php 의 friends_schema 와 같은 모양)
+$conn->query("CREATE TABLE IF NOT EXISTS share_views (
+    viewer_id VARCHAR(20) NOT NULL,                  -- 링크를 본 사람
+    owner_id  VARCHAR(20) NOT NULL,                  -- 링크를 공유한 사람
+    viewed_at DATETIME    NOT NULL,                  -- 마지막으로 본 시각
+    PRIMARY KEY (viewer_id, owner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+$log[] = '테이블 7개(users, tracks, plays, shares, artists, genre_lookup_attempts, share_views)를 확인했습니다.';
 
 // ---------- 2. 곡이 하나도 없을 때만 예시 30곡 넣기 ----------
 $trackCount = $conn->query("SELECT COUNT(*) FROM tracks")->fetch_row()[0];

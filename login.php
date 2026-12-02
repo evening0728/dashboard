@@ -29,8 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $hash = password_hash($pw, PASSWORD_DEFAULT);
             $name = $name !== '' ? $name : $id;
-            $add  = $conn->prepare("INSERT INTO users (user_id, password, name) VALUES (?, ?, ?)");
-            $add->bind_param('sss', $id, $hash, $name);
+            [$age, $gender] = clean_profile($_POST['age_group'] ?? '', $_POST['gender'] ?? '');   // 선택 안 함이면 NULL
+            $add  = $conn->prepare("INSERT INTO users (user_id, password, name, age_group, gender) VALUES (?, ?, ?, ?, ?)");
+            $add->bind_param('sssss', $id, $hash, $name, $age, $gender);
             $add->execute();
             $user = ['user_id' => $id, 'name' => $name];
         }
@@ -79,6 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <label class="field">이름
         <input name="name" value="<?= h($_POST['name'] ?? '') ?>" placeholder="화면에 보일 이름">
       </label>
+      <?php profile_fields($_POST['age_group'] ?? null, $_POST['gender'] ?? null); ?>
+      <p class="small muted">연령대·성별은 또래와 취향을 비교하는 데만 쓰고, 다른 사람에게 내 정보로 보이지 않아요. 나중에 '내 정보'에서 바꿀 수 있어요.</p>
     <?php endif; ?>
     <p class="err"><?= h($error) ?></p>
     <div class="row">

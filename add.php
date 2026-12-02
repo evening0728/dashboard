@@ -28,11 +28,12 @@ $genres = array_column($conn->query("SELECT genre FROM tracks GROUP BY genre ORD
 <title>청취 기록 추가 - 음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="has-nav">
+<?php side_nav($conn, 'add'); ?>
 <div class="app">
   <div class="topbar">
     <span class="who">청취 기록 추가</span>
-    <a class="btn" href="<?= h($back) ?>"><?= $first ? '나중에 하기' : '돌아가기' ?></a>
+    <?php if ($first): ?><a class="btn" href="<?= h($back) ?>">나중에 하기</a><?php endif; ?>
   </div>
   <?php flash(); ?>
 

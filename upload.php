@@ -58,8 +58,10 @@ if (!$got['rows']) finish($got['kind'] . ' 파일이지만 들은 곡이 하나�
 // ---------- 3. DB의 곡과 연결하고 저장 ----------
 $r = save_rows($conn, $uid, $got['rows']);
 
+// 장르를 모르는 새 가수는 외부 사이트(MusicBrainz 등)에서 장르를 찾아 봅니다.
+// 가수 1명에 2초 넘게 걸려서, 업로드 한 번에는 5명까지만 조회합니다. (나머지는 곡 관리 화면에서)
 require_once 'update_genres.php';
-$genreResult = update_unknown_genres($conn);
+$genreResult = update_unknown_genres($conn, 5);
 
 // ---------- 4. 결과 알려 주기 ----------
 // 결과 카드(lib.php 의 upload_result_card)가 보여 줄 내용을 세션에 남깁니다.

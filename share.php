@@ -22,6 +22,14 @@ if ($owner) {
     $av     = analyze($conn, $uid);                 // 나
     $artist = recommend_artist($ao);
     $mine   = $owner['user_id'] === $uid;
+    // 친구와 비교 화면(friends.php)의 "최근 비교한 친구 / 내 링크를 본 친구" 목록에 남깁니다.
+    if (!$mine) {
+        friends_schema($conn);
+        $stmt = $conn->prepare("INSERT INTO share_views (viewer_id, owner_id, viewed_at) VALUES (?, ?, NOW())
+                                ON DUPLICATE KEY UPDATE viewed_at = NOW()");
+        $stmt->bind_param('ss', $uid, $owner['user_id']);
+        $stmt->execute();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -32,12 +40,12 @@ if ($owner) {
 <title>공유받은 음악 분석</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="has-nav">
+<?php side_nav($conn, 'friends'); ?>
 <div class="app">
   <div class="topbar">
-    <span class="who"><?= h($name) ?>님, 안녕하세요</span>
-    <a class="btn" href="result.php">내 분석</a>
-    <a class="btn" href="logout.php">로그아웃</a>
+    <span class="who">친구와 비교</span>
+    <a class="btn" href="friends.php">← 친구 목록</a>
   </div>
   <?php flash(); ?>
   <?php upload_result_card(); ?>

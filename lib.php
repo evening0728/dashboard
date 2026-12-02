@@ -480,3 +480,120 @@ function wait_overlay() { ?>
     })();
     </script>
 <?php }
+
+
+// 왼쪽 메뉴 (로그인한 뒤 보는 화면에 공통으로 넣습니다)
+//   $active : 지금 페이지 이름 ('result', 'add', 'songs')  → 그 메뉴를 진하게 표시
+//   휴대폰처럼 화면이 좁으면 style.css 에서 위쪽 가로 메뉴로 바뀝니다.
+function side_nav($conn, $active) {
+    // 메뉴 묶음: [묶음 이름 => [메뉴 키 => [주소, 이름]]]
+    $groups = [
+        '내 음악'   => ['result'  => ['result.php', '내 분석'],
+                        'history' => ['history.php', '내 청취 기록']],
+        '둘러보기'  => ['charts'  => ['charts.php', '인기 차트'],
+                        'friends' => ['friends.php', '친구와 비교']],
+        '기록 넣기' => ['add'     => ['add.php', '기록 추가'],
+                        'spotify' => ['spotify_connect.php', '스포티파이 연결']],
+        '설정'      => ['profile' => ['profile.php', '내 정보']],
+    ];
+    if (is_admin($conn)) {                                             // 관리자만 보임
+        $groups['관리자'] = ['songs' => ['songs.php', '곡 관리'],
+                             'demo'  => ['demo_users.php', '가상 사용자']];
+    }
+    echo '<nav class="side-nav" aria-label="메뉴">';
+    echo '<a class="side-brand" href="result.php">♪ 음악 추천</a>';
+    if (!empty($_SESSION['name'])) echo '<span class="side-user">' . h($_SESSION['name']) . '님</span>';
+    echo '<div class="side-links">';
+    foreach ($groups as $groupName => $menu) {
+        echo '<span class="side-label">' . $groupName . '</span>';
+        foreach ($menu as $key => [$url, $label]) {
+            $on = $key === $active ? ' class="on" aria-current="page"' : '';
+            echo '<a href="' . $url . '"' . $on . '>' . $label . '</a>';
+            // '내 분석' 아래 바로가기: 결과 화면의 각 부분(section id)으로 바로 이동
+            if ($key === 'result') {
+                echo '<div class="side-sub">';
+                foreach (['sec-summary' => '요약', 'sec-playlist' => '추천 플레이리스트',
+                          'sec-recs' => '추천 곡', 'sec-charts' => '청취 차트', 'sec-peers' => '또래 비교'] as $id => $text) {
+                    echo '<a href="result.php#' . $id . '" data-sec="' . $id . '">' . $text . '</a>';
+                }
+                echo '</div>';
+            }
+        }
+    }
+    echo '</div>';
+    echo '<a class="side-out" href="logout.php">로그아웃</a>';
+    echo '</nav>';
+    if ($active !== 'result') return;
+    // 결과 화면에서는 지금 보고 있는 부분의 바로가기를 진하게 표시하고,
+    // 결과 화면에 없는 부분(예: 기록이 없어 차트가 없음)의 바로가기는 숨깁니다.
+    ?>
+    <script>
+    // 메뉴가 결과 화면 내용보다 먼저 나오므로, 화면이 다 그려진 뒤(DOMContentLoaded)에 실행합니다.
+    document.addEventListener('DOMContentLoaded', function () {
+      var links = document.querySelectorAll('.side-sub a');
+      links.forEach(function (a) { if (!document.getElementById(a.dataset.sec)) a.hidden = true; });
+      if (!('IntersectionObserver' in window)) return;
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (!e.isIntersecting) return;
+          links.forEach(function (a) { a.classList.toggle('now', a.dataset.sec === e.target.id); });
+        });
+      }, { rootMargin: '-30% 0px -60% 0px' });
+      links.forEach(function (a) { var s = document.getElementById(a.dataset.sec); if (s) io.observe(s); });
+    });
+    </script>
+    <?php
+}
+
+// =====================================================================
+// 연령대·성별 (회원가입, 내 정보, 또래 비교에서 사용)
+//   정확한 나이 대신 연령대로 받고, 둘 다 '선택 안 함'(NULL)이 가능합니다.
+// =====================================================================
+const AGE_GROUPS = ['10대', '20대', '30대', '40대 이상'];
+const GENDERS    = ['남', '여'];
+
+// 고른 값이 목록에 있는 값인지 확인 (아니면 '선택 안 함' = null)
+function clean_profile($age, $gender) {
+    return [in_array($age, AGE_GROUPS, true) ? $age : null, in_array($gender, GENDERS, true) ? $gender : null];
+}
+
+// 연령대·성별 고르는 칸 (가입 화면, 내 정보 화면에서 같이 사용)
+function profile_fields($age = null, $gender = null) { ?>
+    <label class="field">연령대 <span class="muted">(선택)</span>
+      <select name="age_group">
+        <option value="">선택 안 함</option>
+        <?php foreach (AGE_GROUPS as $g): ?><option <?= $g === $age ? 'selected' : '' ?>><?= h($g) ?></option><?php endforeach; ?>
+      </select>
+    </label>
+    <label class="field">성별 <span class="muted">(선택)</span>
+      <select name="gender">
+        <option value="">선택 안 함</option>
+        <?php foreach (GENDERS as $g): ?><option <?= $g === $gender ? 'selected' : '' ?>><?= h($g) ?></option><?php endforeach; ?>
+      </select>
+    </label>
+<?php }
+
+// =====================================================================
+// 친구와 비교: 누가 누구의 공유 링크를 봤는지 기록 (최근 비교한 친구 / 내 링크를 본 친구)
+// =====================================================================
+function friends_schema($conn) {
+    $conn->query("CREATE TABLE IF NOT EXISTS share_views (
+        viewer_id VARCHAR(20) NOT NULL,                -- 링크를 본 사람
+        owner_id  VARCHAR(20) NOT NULL,                -- 링크를 공유한 사람
+        viewed_at DATETIME    NOT NULL,                -- 마지막으로 본 시각
+        PRIMARY KEY (viewer_id, owner_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// 곡 한 줄 (순위, 제목·가수, 오른쪽 정보, 재생 버튼) — 인기 차트에서 사용
+function chart_row($t, $rank, $info, $heard) { ?>
+    <form class="song-row chart-row" method="post" action="play.php" target="_blank"
+          onsubmit="setTimeout(function () { location.reload(); }, 800)">
+      <span class="no"><?= $rank ?></span>
+      <span class="t"><?= h($t['title']) ?> <span class="muted">· <?= h($t['artist']) ?></span>
+        <?php if ($heard): ?><span class="heard">들은 곡</span><?php endif; ?></span>
+      <span class="info small muted"><?= h($info) ?></span>
+      <input type="hidden" name="track_id" value="<?= (int) $t['track_id'] ?>">
+      <button class="play sm" type="submit" aria-label="<?= h($t['title']) ?> 유튜브에서 재생" title="유튜브에서 재생">▶</button>
+    </form>
+<?php }

@@ -1,5 +1,5 @@
 <?php
-// 결과 화면 (로그인 후): 요약 → 추천 플레이리스트 → 추천 곡 → 차트, 그리고 공유하기
+// 결과 화면 (로그인 후): 요약 → 취향 저격 아티스트(공유하기) → 추천 플레이리스트 → 추천 곡 → 차트
 require 'db.php';
 require 'lib.php';
 require 'spotify.php';
@@ -36,18 +36,55 @@ for ($i = 5; $i >= 0; $i--) {
 // 장르별 곡 수 (플레이리스트 카드에 표시)
 $genreSongs = [];
 foreach ($conn->query("SELECT genre, COUNT(*) AS n FROM tracks GROUP BY genre") as $r) $genreSongs[$r['genre']] = $r['n'];
+// 플레이리스트 이름·설명 (장르 자동 조회로 생길 수 있는 장르까지). 여기 없는 장르는 "○○ 모음"으로 나옵니다.
 $playlistName = ['발라드' => '새벽 감성 발라드', '인디' => '잔잔한 인디 모음', 'R&B' => '밤에 듣는 R&B',
-                 '힙합' => '리듬 타는 힙합', 'K-POP' => '신나는 K-POP'];
-$playlistDesc = ['발라드' => '마음을 천천히 울리는 감성 발라드',
-                 '인디'   => '가볍게 흘려 듣기 좋은 밴드·인디 음악',
-                 'R&B'    => '밤에 어울리는 부드러운 R&B',
-                 '힙합'   => '리듬감 넘치는 국내 힙합',
-                 'K-POP'  => '기분 전환에 좋은 아이돌 히트곡'];
+                 '힙합' => '리듬 타는 힙합', 'K-POP' => '신나는 K-POP', '팝' => '귀에 꽂히는 팝',
+                 '일렉트로닉' => '심장이 뛰는 일렉트로닉', '록' => '볼륨 올리는 록', '재즈' => '느긋한 재즈 한 잔',
+                 '클래식' => '마음이 차분해지는 클래식', '메탈' => '묵직한 메탈', '컨트리' => '햇살 같은 컨트리·포크',
+                 '레게' => '여유로운 레게'];
+$playlistDesc = ['발라드'     => '마음을 천천히 울리는 감성 발라드',
+                 '인디'       => '가볍게 흘려 듣기 좋은 밴드·인디 음악',
+                 'R&B'        => '밤에 어울리는 부드러운 R&B',
+                 '힙합'       => '리듬감 넘치는 국내 힙합',
+                 'K-POP'      => '기분 전환에 좋은 아이돌 히트곡',
+                 '팝'         => '한 번 들으면 흥얼거리게 되는 팝송',
+                 '일렉트로닉' => '신나는 비트의 전자 음악',
+                 '록'         => '시원하게 터지는 기타 사운드',
+                 '재즈'       => '조용한 밤에 어울리는 재즈',
+                 '클래식'     => '공부하거나 쉴 때 듣기 좋은 클래식',
+                 '메탈'       => '강렬한 사운드의 메탈',
+                 '컨트리'     => '어쿠스틱 기타가 편안한 컨트리·포크',
+                 '레게'       => '느긋한 리듬의 레게'];
+
+// 추천 플레이리스트에 쓸 장르: 곡이 너무 적은 장르(예: 재즈 1곡)는 플레이리스트가 빈약하므로 뺍니다.
+// (차트와 '최다 장르'에는 그대로 나옵니다)
+const PLAYLIST_MIN_SONGS = 10;
+$plGenres = array_filter($realGenres, fn($plays, $g) => ($genreSongs[$g] ?? 0) >= PLAYLIST_MIN_SONGS, ARRAY_FILTER_USE_BOTH);
+
+// 또래 비교 (peers.php): 기본은 가상 사용자 포함, 주소에 ?peer=real 을 붙이면 실제 사용자만
+require_once 'peers.php';
+$withDemo = ($_GET['peer'] ?? '') !== 'real';
+$people   = peer_people($conn, $withDemo);
+$stmt = $conn->prepare("SELECT age_group, gender FROM users WHERE user_id = ?");
+$stmt->bind_param('s', $uid);
+$stmt->execute();
+$me = $stmt->get_result()->fetch_assoc();
+$myShare = $people[$uid]['share'] ?? [];
+arsort($myShare);
+$demoN = count(array_filter(array_keys($people), fn($id) => str_starts_with((string) $id, 'demo_')));
+$realN = count($people) - $demoN;
+$notMe = fn($id) => (string) $id !== (string) $uid;                       // 비교할 때 나는 빼고
+$byAge    = $me['age_group'] ? peer_avg($people, fn($u, $id) => $notMe($id) && $u['age'] === $me['age_group']) : null;
+$byGender = $me['gender']    ? peer_avg($people, fn($u, $id) => $notMe($id) && $u['gender'] === $me['gender']) : null;
+$peerSongs   = ($byAge && $byAge['n'] >= PEER_MIN) ? peer_top_songs($conn, $uid, $me['age_group'], $withDemo, 4) : [];
+$ageChart    = peer_chart($people, 'age', AGE_GROUPS);
+$genderChart = peer_chart($people, 'gender', GENDERS);
+$peerGenres  = array_slice(array_keys(peer_avg($people, fn() => true)['avg']), 0, 7);   // 차트에 쓸 장르 7개 (나머지는 '그 외')
 
 // 공유 링크 주소
 $shareUrl = '';
 if ($total) {
-    // 터널(Cloudflare)로 들어오면 바깥 주소는 https 이므로, 터널이 알려 주는 X-Forwarded-Proto 도 봅니다.
+    // 터널(ngrok)로 들어오면 바깥 주소는 https 이므로, 터널이 알려 주는 X-Forwarded-Proto 도 봅니다.
     $https    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
     $scheme   = $https ? 'https' : 'http';
     $shareUrl = $scheme . '://' . $_SERVER['HTTP_HOST'] . rtrim(dirname($_SERVER['SCRIPT_NAME']), '/\\') . '/share.php?code=' . share_code($conn, $uid);
@@ -63,25 +100,21 @@ $reason = $artist ? $artist['genre'] . ' 장르를 ' . share($a, $artist['genre'
 <link rel="stylesheet" href="style.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
-<body>
+<body class="has-nav">
+<?php side_nav($conn, 'result'); ?>
 <div class="app">
   <div class="topbar">
     <span class="who"><?= h($name) ?>님의 음악 분석</span>
-    <?php if ($total): ?><a class="btn" href="add.php">기록 추가</a><?php endif; ?>
-    <?php if ($total): ?><button class="btn primary" id="btn-share" type="button">공유하기</button><?php endif; ?>
-    <?php if (is_admin($conn)): ?><a class="btn" href="songs.php">곡 관리</a><?php endif; ?>
-    <a class="btn" href="logout.php">로그아웃</a>
   </div>
   <?php flash(); ?>
   <?php upload_result_card(); ?>
-  <?php spotify_box($conn, $uid); ?>
 
 <?php if ($total == 0): ?>
   <?php upload_card($name, '기록을 올리거나 아래 곡을 재생하면, 취향을 분석해서 음악을 추천해 드려요.', 'result.php'); ?>
 <?php else: ?>
 
   <!-- 1. 한눈에 요약 -->
-  <section>
+  <section id="sec-summary">
     <h2 class="sec-title">한눈에 요약</h2>
     <div class="summary">
       <div class="sum-card">
@@ -95,18 +128,31 @@ $reason = $artist ? $artist['genre'] . ' 장르를 ' . share($a, $artist['genre'
     </div>
   </section>
 
+  <!-- 1-1. 취향 저격 아티스트: 공유하기 버튼은 공유할 내용 바로 옆에 둡니다 -->
+  <?php if ($artist): ?>
+  <section class="panel pick-artist">
+    <?= artist_avatar($conn, $artist['artist'], 'sm') ?>
+    <div class="pa-text">
+      <span class="muted small">취향 저격 아티스트 · 일치도 <?= $artist['score'] ?>%</span>
+      <b><?= h($artist['artist']) ?></b>
+      <span class="muted small"><?= h($reason) ?></span>
+    </div>
+    <button class="btn primary" id="btn-share" type="button">공유하기</button>
+  </section>
+  <?php endif; ?>
+
   <!-- 2. 추천 플레이리스트 TOP 3 (많이 들은 장르 순서, 순위가 높을수록 진한 배경) -->
-  <?php if ($realGenres): ?>
-  <section>
-    <h2 class="sec-title">추천 플레이리스트 TOP <?= min(3, count($realGenres)) ?></h2>
+  <?php if ($plGenres): ?>
+  <section id="sec-playlist">
+    <h2 class="sec-title">추천 플레이리스트 TOP <?= min(3, count($plGenres)) ?></h2>
     <div class="pl-grid">
-      <?php $i = 0; foreach (array_slice($realGenres, 0, 3, true) as $genre => $plays): $i++; ?>
+      <?php $i = 0; foreach (array_slice($plGenres, 0, 3, true) as $genre => $plays): $i++; ?>
         <div class="pl r<?= $i ?>">
           <span class="badge"><?= $i ?></span>
           <span class="name"><?= h($playlistName[$genre] ?? $genre . ' 모음') ?></span>
           <span class="desc"><?= h($playlistDesc[$genre] ?? $genre . ' 장르 곡 모음') ?></span>
           <?php $songs = playlist_songs($a, $genre, 10);                     // 화면에 보여 줄 곡 목록 (10곡)
-                $all   = play_all_link(playlist_songs($a, $genre, PHP_INT_MAX), 30);   // 장르 곡 전체에서 영상 있는 곡으로 30곡 채움    // [전체 재생]으로 이어서 들을 곡 (30곡)
+                $all   = play_all_link(playlist_songs($a, $genre, PHP_INT_MAX), 30);   // [전체 재생]: 장르 곡 중 영상 있는 곡으로 30곡
                 $singers = array_slice(array_unique(array_column($songs, 'artist')), 0, 3); ?>
           <span class="why">내가 들은 곡의 <?= share($a, $genre) ?>%가 <?= h($genre) ?>예요</span>
           <span class="cnt"><?= h(implode(' · ', $singers)) ?> 등 <?= (int) ($genreSongs[$genre] ?? 0) ?>곡</span>
@@ -131,7 +177,7 @@ $reason = $artist ? $artist['genre'] . ' 장르를 ' . share($a, $artist['genre'
 
   <!-- 3. 추천 곡 -->
   <?php if ($recs): ?>
-  <section>
+  <section id="sec-recs">
     <h2 class="sec-title"><?= $total ? '추천 곡' : '먼저 들어 볼 만한 곡' ?></h2>
     <div class="mini-grid">
       <?php foreach ($recs as $i => $s):
@@ -143,12 +189,95 @@ $reason = $artist ? $artist['genre'] . ' 장르를 ' . share($a, $artist['genre'
 
 <?php if ($total > 0): ?>
   <!-- 4. 청취 분석 차트 -->
-  <section>
+  <section id="sec-charts">
     <h2 class="sec-title">청취 분석 차트</h2>
     <div class="charts">
       <div class="panel"><div class="chart-title">장르별 비율</div><div class="chart-box"><canvas id="genreChart"></canvas></div></div>
       <div class="panel"><div class="chart-title">월별 청취 수 (최근 6개월)</div><div class="chart-box"><canvas id="monthChart"></canvas></div></div>
     </div>
+  </section>
+
+  <!-- 4-1. 또래와 비교: 연령대·성별이 같은 사람들의 평균 장르 비율과 비교 -->
+  <section id="sec-peers">
+    <h2 class="sec-title">또래와 비교</h2>
+    <p class="small muted peer-basis">
+      <?php if ($withDemo): ?>
+        기준: <b>가상 사용자 포함</b> (실제 <?= $realN ?>명 · 가상 <?= $demoN ?>명) · <a href="result.php?peer=real#sec-peers">실제 사용자만 보기</a>
+      <?php else: ?>
+        기준: <b>실제 사용자만</b> (<?= $realN ?>명) · <a href="result.php#sec-peers">가상 사용자 포함해서 보기</a>
+      <?php endif; ?>
+      · <?= PEER_MIN ?>명 미만인 그룹은 보여 주지 않아요.
+    </p>
+
+    <?php if (!$me['age_group'] && !$me['gender']): ?>
+      <form class="panel row-between" method="post" action="profile.php">
+        <input type="hidden" name="token" value="<?= h(form_token()) ?>">
+        <input type="hidden" name="back" value="result">
+        <p class="small">연령대·성별을 알려 주시면 <b>내 또래와 취향을 비교</b>해 드려요. <span class="muted">(다른 사람에게 보이지 않아요)</span></p>
+        <?php profile_fields(); ?>
+        <button class="btn primary" type="submit">저장하고 비교하기</button>
+      </form>
+    <?php else: ?>
+      <div class="peer-grid">
+        <?php foreach ([[$me['age_group'], $byAge], [$me['gender'] ? $me['gender'] . '성' : null, $byGender]] as [$label, $grp]):
+              if (!$label) continue; ?>
+          <div class="panel peer-card">
+            <?php if ($grp['n'] < PEER_MIN): ?>
+              <b><?= h($label) ?></b>
+              <p class="small muted">아직 <?= h($label) ?> 사용자가 <?= $grp['n'] ?>명이라 비교할 수 없어요. (<?= PEER_MIN ?>명 이상 필요)</p>
+            <?php else: ?>
+              <span class="muted small"><?= h($label) ?> <?= $grp['n'] ?>명과 비교</span>
+              <b class="peer-say"><?= h(peer_sentence($label, $myShare, $grp['avg'])) ?></b>
+              <?php peer_cmp_rows($myShare, $grp['avg'], $label . ' 평균'); ?>
+            <?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+      </div>
+      <p class="small muted" style="margin-top:6px">연령대·성별은 <a href="profile.php">내 정보</a>에서 바꿀 수 있어요.</p>
+    <?php endif; ?>
+
+    <div class="charts" style="margin-top:12px">
+      <div class="panel"><div class="chart-title">연령대별 장르 비율</div>
+        <div class="chart-box"><?php if ($ageChart): ?><canvas id="peerAgeChart"></canvas><?php else: ?><p class="small muted">아직 <?= PEER_MIN ?>명 이상인 연령대가 없어요.</p><?php endif; ?></div></div>
+      <div class="panel"><div class="chart-title">성별 장르 비율</div>
+        <div class="chart-box"><?php if ($genderChart): ?><canvas id="peerGenderChart"></canvas><?php else: ?><p class="small muted">아직 <?= PEER_MIN ?>명 이상인 성별 그룹이 없어요.</p><?php endif; ?></div></div>
+    </div>
+
+    <?php if ($peerSongs): ?>
+      <h3 class="sec-title" style="margin-top:14px;font-size:15px"><?= h($me['age_group']) ?> 사용자들이 많이 들은 곡 <small class="muted">(내가 아직 안 들은 곡)</small></h3>
+      <div class="mini-grid">
+        <?php foreach ($peerSongs as $t)
+            song_card($t, 'result.php', null, $me['age_group'] . ' ' . $byAge['n'] . '명 중 ' . $t['listeners'] . '명이 들었어요'); ?>
+      </div>
+    <?php endif; ?>
+
+    <script>
+    // 그룹별 장르 비율을 100% 가로 막대로 (장르 7개 + 그 외)
+    (function () {
+      if (!window.Chart) return;
+      const P = <?= json_encode(['age' => $ageChart, 'gender' => $genderChart, 'genres' => $peerGenres], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+      const colors = ['#b6a9ee', '#f0dfae', '#f2b9c4', '#a9d8ea', '#b8e0b0', '#f5c99b', '#d9b8e8'];
+      const pct = (x, g) => Math.round((x.avg[g] || 0) * 100);
+      function draw(id, groups) {
+        const el = document.getElementById(id);
+        if (!el || !groups.length) return;
+        const sets = P.genres.map((g, i) => ({ label: g, data: groups.map(x => pct(x, g)), backgroundColor: colors[i] }));
+        sets.push({ label: '그 외', data: groups.map(x => Math.max(0, 100 - P.genres.reduce((s, g) => s + pct(x, g), 0))), backgroundColor: '#dddddd' });
+        new Chart(el, {
+          type: 'bar',
+          data: { labels: groups.map(x => x.label), datasets: sets },
+          options: {
+            indexAxis: 'y', maintainAspectRatio: false,
+            scales: { x: { stacked: true, max: 100, ticks: { callback: v => v + '%' } }, y: { stacked: true } },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 8 } },
+                       tooltip: { callbacks: { label: c => c.dataset.label + ' ' + c.raw + '%' } } },
+          },
+        });
+      }
+      draw('peerAgeChart', P.age);
+      draw('peerGenderChart', P.gender);
+    })();
+    </script>
   </section>
 
   <!-- 5. 공유하기 팝업: 추천 아티스트 팜플렛 -->
@@ -191,78 +320,51 @@ $reason = $artist ? $artist['genre'] . ' 장르를 ' . share($a, $artist['genre'
   ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
 
   // ----- 차트 ----- (인터넷이 안 되어 Chart.js를 못 불러오면 차트만 건너뜁니다)
-  // ----- 차트 -----
-if (window.Chart) {
-
-    // 실제 청취 기록이 있는 장르만 사용
-    const chartGenres = J.genres.filter(
-    g => Number(g.plays) > 0 &&
-         g.genre !== '기타' &&
-         g.genre !== 'Unknown'
-);
-
+  if (window.Chart) {
+    // 장르별 비율: 실제로 들은 장르만 ('기타'는 장르를 모르는 곡이라 뺌)
+    const chartGenres = J.genres.filter(g => Number(g.plays) > 0 && g.genre !== '기타');
     new Chart(document.getElementById('genreChart'), {
-        type: 'pie',
-        data: {
-            labels: chartGenres.map(g => g.genre),
-            datasets: [{
-                data: chartGenres.map(g => Number(g.plays)),
-                backgroundColor: [
-                    '#b6a9ee', '#f0dfae', '#f2b9c4',
-                    '#a9d8ea', '#c9c9c9', '#b8e0b0',
-                    '#f5c99b', '#d9b8e8', '#9dc9b8',
-                    '#e8a9a9', '#a8b9e8', '#d6c5a8',
-                    '#b8b8b8', '#dddddd'
-                ]
-            }]
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'bottom',
-                    labels: {
-                        boxWidth: 14,
-                        padding: 12
-                    }
-                }
-            }
-        }
+      type: 'pie',
+      data: {
+        labels: chartGenres.map(g => g.genre),
+        datasets: [{
+          data: chartGenres.map(g => Number(g.plays)),
+          backgroundColor: ['#b6a9ee', '#f0dfae', '#f2b9c4', '#a9d8ea', '#c9c9c9', '#b8e0b0', '#f5c99b',
+                            '#d9b8e8', '#9dc9b8', '#e8a9a9', '#a8b9e8', '#d6c5a8', '#b8b8b8', '#dddddd'],
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 14, padding: 12 } } },
+      },
     });
 
-    // 월별 청취 차트 (기존 코드 유지)
+    // 월별 청취 수: 이번 달 막대만 진하게
     new Chart(document.getElementById('monthChart'), {
-        type: 'bar',
-        data: {
-            labels: J.monthly.map(m => Number(m.ym.slice(5)) + '월'),
-            datasets: [{
-                data: J.monthly.map(m => Number(m.plays)),
-                backgroundColor: J.monthly.map((m, i) =>
-                    i === J.monthly.length - 1 ? '#4a3a9c' : '#d5cdf6'
-                )
-            }]
-        },
-        options: {
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { display: false }
-            },
-            scales: {
-                y: { beginAtZero: true }
-            }
-        }
+      type: 'bar',
+      data: {
+        labels: J.monthly.map(m => Number(m.ym.slice(5)) + '월'),
+        datasets: [{
+          data: J.monthly.map(m => Number(m.plays)),
+          backgroundColor: J.monthly.map((m, i) => i === J.monthly.length - 1 ? '#4a3a9c' : '#d5cdf6'),
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } },
+      },
     });
-
-} else {
+  } else {
     document.querySelectorAll('.chart-box').forEach(box => {
-        box.textContent = '차트를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+      box.textContent = '차트를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
     });
-}
+  }
 
   // ----- 공유하기 팝업 -----
   const modal = document.getElementById('share-modal'), toast = document.getElementById('toast');
   const say = msg => { toast.textContent = msg; toast.hidden = false; };
-  document.getElementById('btn-share').onclick = () => { modal.hidden = false; toast.hidden = true; };
+  (document.getElementById('btn-share') || {}).onclick = () => { modal.hidden = false; toast.hidden = true; };
   document.getElementById('btn-close').onclick = () => { modal.hidden = true; };
   modal.onclick = e => { if (e.target === modal) modal.hidden = true; };
   document.addEventListener('keydown', e => { if (e.key === 'Escape') modal.hidden = true; });

@@ -39,10 +39,16 @@ session_start();
 
 // 아직 설치(setup.php)를 하지 않아 테이블이 없으면, 오류 대신 설치 화면으로 보냅니다.
 if (basename($_SERVER['SCRIPT_NAME']) !== 'setup.php') {
-    $need = ['users', 'tracks', 'plays', 'shares', 'artists'];
+    $need = ['users', 'tracks', 'plays', 'shares', 'artists', 'genre_lookup_attempts'];
     $have = [];
     foreach ($conn->query("SHOW TABLES") as $row) $have[] = array_values($row)[0];
     if (array_diff($need, $have)) { header('Location: setup.php'); exit; }
+    // 예전 DB 에는 users 에 연령대·성별 칸이 없으므로 한 번만 확인해서 추가합니다.
+    if (empty($_SESSION['schema_profile'])) {
+        if (!$conn->query("SHOW COLUMNS FROM users LIKE 'age_group'")->num_rows)
+            $conn->query("ALTER TABLE users ADD COLUMN age_group VARCHAR(10) NULL, ADD COLUMN gender VARCHAR(10) NULL");
+        $_SESSION['schema_profile'] = 1;
+    }
 }
 
 // 화면에 글자를 안전하게 출력하는 함수 (XSS 방지)

@@ -93,6 +93,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'artis
     header('Location: songs.php#edit'); exit;
 }
 
+// ---------- 장르 자동 조회 (아직 조회하지 않은 '기타' 가수를 20명씩) ----------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'genre_lookup') {
+    require_once 'update_genres.php';
+    $g = update_unknown_genres($conn, 20);
+    $_SESSION['flash'] = $g['checked']
+        ? "가수 {$g['checked']}명을 조회해서 곡 {$g['updated']}개의 장르를 찾았어요. (못 찾은 가수 {$g['failed']}명은 아래에서 직접 정해 주세요)"
+        : '새로 조회할 가수가 없어요.';
+    header('Location: songs.php#edit'); exit;
+}
+
 // ---------- 중복 곡 합치기 ----------
 // 남길 곡(keep) 하나만 두고, 나머지 곡의 청취 기록을 남길 곡으로 옮긴 뒤 지웁니다.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'merge') {
@@ -249,12 +259,11 @@ foreach (array_merge(array_values($byVideo), array_values($byName)) as $g) {
 <title>곡 관리 - 음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="has-nav">
+<?php side_nav($conn, 'songs'); ?>
 <div class="app">
   <div class="topbar">
     <span class="who">곡 관리</span>
-    <a class="btn" href="result.php">내 분석</a>
-    <a class="btn" href="logout.php">로그아웃</a>
   </div>
   <?php flash(); ?>
 
@@ -281,7 +290,7 @@ foreach (array_merge(array_values($byVideo), array_values($byName)) as $g) {
         <tr><td>Dynamite</td><td>BTS</td><td>K-POP</td><td>https://www.youtube.com/watch?v=…</td></tr>
       </table>
       <ul class="small muted">
-        <li>장르는 발라드, 인디, R&amp;B, 힙합, K-POP 중 하나로 쓰면 추천 플레이리스트 이름이 맞게 나옵니다.</li>
+        <li>장르는 발라드, 인디, R&amp;B, 힙합, K-POP, 팝, 일렉트로닉, 록, 재즈, 클래식 중 하나로 쓰면 추천 플레이리스트 이름이 맞게 나옵니다.</li>
         <li>제목과 가수가 같은 곡이 이미 있으면 건너뜁니다. 같은 파일을 두 번 올려도 곡이 두 번 들어가지 않습니다.</li>
         <li>유튜브 주소를 비우면 재생 버튼이 "가수 + 제목" 유튜브 검색으로 연결됩니다.</li>
       </ul>
@@ -295,6 +304,17 @@ foreach (array_merge(array_values($byVideo), array_values($byName)) as $g) {
 
   <section id="edit">
     <h2 class="sec-title">곡 정보 고치기 <small class="muted">장르 '기타' <?= $etcN ?>곡 · 유튜브 주소 없음 <?= $noUrlN ?>곡</small></h2>
+
+    <?php require_once 'update_genres.php'; $lookupLeft = count_unknown_genre_artists($conn); ?>
+    <?php if ($lookupLeft): ?>
+    <form class="panel row-between" method="post" style="margin-bottom:12px"
+          onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = '조회 중… (최대 1분)';">
+      <input type="hidden" name="action" value="genre_lookup">
+      <p class="small">아직 장르를 조회하지 않은 '기타' 가수가 <b><?= $lookupLeft ?>명</b> 있어요.
+        <span class="muted">누르면 20명씩 외부 음악 사이트에서 장르를 찾아요. 조회하는 동안(약 1분)은 사이트가 잠깐 멈춰요.</span></p>
+      <button class="btn primary" type="submit">장르 자동 조회</button>
+    </form>
+    <?php endif; ?>
 
     <?php if ($etcArtists): ?>
     <form class="panel" method="post" style="margin-bottom:12px">
