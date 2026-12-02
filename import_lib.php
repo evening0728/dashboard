@@ -305,19 +305,214 @@ function artist_genres($tracks) {
     return $out;
 }
 
+// TheAudioDB에서 가수의 장르 가져오기
+function normalize_genre($genre) {
+    $g = mb_strtolower(trim($genre), 'UTF-8');
+
+    if ($g === '') return '기타';
+
+    // K-POP
+    if (preg_match('/k[\s-]?pop|korean pop/', $g)) {
+        return 'K-POP';
+    }
+
+    // 발라드
+    if (preg_match('/ballad/', $g)) {
+        return '발라드';
+    }
+
+    // R&B
+    if (preg_match('/r\s*&\s*b|rnb|rhythm and blues|soul/', $g)) {
+        return 'R&B';
+    }
+
+    // 힙합
+    if (preg_match('/hip[\s-]?hop|rap/', $g)) {
+        return '힙합';
+    }
+
+    // 인디
+    if (preg_match('/indie|alternative/', $g)) {
+        return '인디';
+    }
+
+    return '기타';
+}
+
+function get_musicbrainz_genre($artist) {
+
+    // 1. 가수 검색
+    $url = "https://musicbrainz.org/ws/2/artist/?query="
+         . urlencode('artist:"' . $artist . '"')
+         . "&fmt=json&limit=5";
+
+    $ch = curl_init($url);
+
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_USERAGENT => 'MusicDashboard/1.0 (local project)'
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($response === false || $httpCode !== 200) {
+        return '기타';
+    }
+
+    $data = json_decode($response, true);
+
+    if (empty($data['artists'])) {
+        return '기타';
+    }
+
+    // 이름이 정확히 일치하는 가수만 선택
+    $artistData = null;
+
+    foreach ($data['artists'] as $item) {
+        if (
+            mb_strtolower(trim($item['name']), 'UTF-8')
+            === mb_strtolower(trim($artist), 'UTF-8')
+        ) {
+            $artistData = $item;
+            break;
+        }
+    }
+
+    if (!$artistData || empty($artistData['id'])) {
+        return '기타';
+    }
+
+    // MusicBrainz 요청 제한 준수
+    usleep(1100000);
+
+    // 2. 해당 가수의 장르 태그 조회
+    $url = "https://musicbrainz.org/ws/2/artist/"
+         . $artistData['id']
+         . "?inc=tags&fmt=json";
+
+    $ch = curl_init($url);
+
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_USERAGENT => 'MusicDashboard/1.0 (local project)'
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($response === false || $httpCode !== 200) {
+        return '기타';
+    }
+
+    $data = json_decode($response, true);
+
+    if (empty($data['tags'])) {
+        return '기타';
+    }
+
+    // 투표 수가 많은 태그부터 확인
+    usort($data['tags'], function ($a, $b) {
+        return ($b['count'] ?? 0) <=> ($a['count'] ?? 0);
+    });
+
+    foreach ($data['tags'] as $tag) {
+        $genre = normalize_genre($tag['name'] ?? '');
+
+        if ($genre !== '기타') {
+            return $genre;
+        }
+    }
+
+    return '기타';
+}
+
+function get_api_genre($artist) {
+
+    $url = "https://www.theaudiodb.com/api/v1/json/123/search.php?s="
+         . urlencode($artist);
+
+    $ch = curl_init($url);
+
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 10
+    ]);
+
+    $response = curl_exec($ch);
+    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    // TheAudioDB 요청 실패 시 MusicBrainz로 이동
+    if ($response === false || $httpCode !== 200) {
+        return get_musicbrainz_genre($artist);
+    }
+
+    $data = json_decode($response, true);
+
+    // 가수를 찾지 못한 경우
+    if (empty($data['artists'])) {
+        return get_musicbrainz_genre($artist);
+    }
+
+    $artistData = $data['artists'][0];
+
+    // 원본 장르 정규화
+    $genre = normalize_genre($artistData['strGenre'] ?? '');
+
+    // 스타일도 확인
+    if ($genre === '기타') {
+        $genre = normalize_genre($artistData['strStyle'] ?? '');
+    }
+
+    // 그래도 못 찾으면 MusicBrainz
+    if ($genre === '기타') {
+        $genre = get_musicbrainz_genre($artist);
+    }
+
+    return $genre;
+}
+
 // 새 곡을 tracks 테이블에 넣고, 찾기 목록에도 추가합니다.
+
+
 function add_track($conn, &$tracks, $genres, $title, $artist, $url, $genre = '') {
     $title  = mb_substr(trim($title), 0, 100);
     $artist = mb_substr(trim($artist), 0, 100);
-    if ($genre === '') $genre = $genres[norm($artist)] ?? UNKNOWN_GENRE;
+
+    if ($genre === '' || $genre === '기타') {
+        $genre = $genres[norm($artist)] ?? '';
+    }
+
+    // 기존 가수 장르가 없으면 기타로 저장
+    if ($genre === '' || $genre === '기타') {
+        $genre = '기타';
+    }
+
     $url = ($url && preg_match('~^https://(www\.|music\.)?youtube\.com/watch\?v=[A-Za-z0-9_-]{11}~', $url)) ? $url : null;
+
     $stmt = $conn->prepare("INSERT INTO tracks (title, artist, genre, youtube_url) VALUES (?, ?, ?, ?)");
     $stmt->bind_param('ssss', $title, $artist, $genre, $url);
     $stmt->execute();
-    $t = ['track_id' => $conn->insert_id, 'title' => $title, 'artist' => $artist, 'genre' => $genre, 'nt' => norm($title), 'na' => norm($artist)];
+
+    $t = [
+        'track_id' => $conn->insert_id,
+        'title' => $title,
+        'artist' => $artist,
+        'genre' => $genre,
+        'nt' => norm($title),
+        'na' => norm($artist)
+    ];
+
     array_unshift($tracks, $t);
     return $t;
 }
+
+
 
 // =====================================================================
 // 3. 행 목록을 DB에 저장합니다.  돌려주는 값: 결과 숫자들

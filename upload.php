@@ -16,9 +16,9 @@
 //     예) "아이유 - 밤편지 (Official MV)" 안에 "밤편지" 가 있으므로 연결
 //   - 같은 제목의 곡이 여러 개면 가수 이름이 같이 들어 있는 곡을 고릅니다.
 //   - 가수를 알 수 없어 연결하지 못한 곡은 화면에 알려 줍니다.
-require 'db.php';
-require 'lib.php';
-require 'import_lib.php';
+require_once 'db.php';
+require_once 'lib.php';
+require_once 'import_lib.php';
 if (!isset($_SESSION['user_id'])) { header('Location: index.php'); exit; }
 
 $back = safe_back($_POST['back'] ?? 'result.php');
@@ -57,6 +57,9 @@ if (!$got['rows']) finish($got['kind'] . ' 파일이지만 들은 곡이 하나�
 
 // ---------- 3. DB의 곡과 연결하고 저장 ----------
 $r = save_rows($conn, $uid, $got['rows']);
+
+require_once 'update_genres.php';
+$genreResult = update_all_genres($conn);
 
 // ---------- 4. 결과 알려 주기 ----------
 // 결과 카드(lib.php 의 upload_result_card)가 보여 줄 내용을 세션에 남깁니다.
