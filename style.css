@@ -322,3 +322,38 @@ section[id^="sec-"] { scroll-margin-top: 16px; }
 .friend { display: flex; align-items: center; gap: 12px; }
 .friend .who { flex: 1; display: flex; flex-direction: column; }
 .friend .match { font-size: 20px; font-weight: 700; color: var(--accent); }
+
+/* =====================================================================
+   다크 모드: <html data-theme="dark"> 일 때 (theme.js 가 붙임, 내 정보에서 선택)
+   색은 대부분 위쪽 :root 변수로 정해져 있으므로 변수만 바꾸고, 직접 색을 쓴 곳만 따로 고칩니다.
+   ===================================================================== */
+html[data-theme="dark"] {
+  color-scheme: dark;                                 /* 스크롤바·입력칸도 어둡게 */
+  --bg: #14121d; --panel: #1e1b2b; --fg: #ebe8f5; --muted: #a29db8; --line: #35304a;
+  --accent: #a596f2; --rank1: #4a3f86; --rank2: #383062; --rank3: #2a2546; --sum: #1f2c45; --bad: #ff8a80;
+}
+/* 보라색으로 '채운' 부분은 글자가 흰색이므로 조금 진한 보라로 */
+html[data-theme="dark"] .btn.primary, html[data-theme="dark"] .chip.on, html[data-theme="dark"] .pager b,
+html[data-theme="dark"] .badge, html[data-theme="dark"] .play, html[data-theme="dark"] .playall {
+  background: #6b5ad6; border-color: #6b5ad6; color: #fff;
+}
+html[data-theme="dark"] .btn { border-color: var(--muted); }
+html[data-theme="dark"] .tag { background: transparent; }
+html[data-theme="dark"] .toast { background: var(--rank2); color: var(--fg); }
+html[data-theme="dark"] .song-row { border-top-color: rgba(255, 255, 255, .08); }
+html[data-theme="dark"] .avatar.b, html[data-theme="dark"] .bars .v, html[data-theme="dark"] .sw.v { background: #6b5a2c; }
+html[data-theme="dark"] .edit-table tr.etc td { background: #3a3120; }
+html[data-theme="dark"] .ur-ok { background: #1f3b2a; color: #8fe0a8; }
+html[data-theme="dark"] .wait-list li.done::before { color: #8fe0a8; }
+html[data-theme="dark"] .scrim, html[data-theme="dark"] .wait { background: rgba(0, 0, 0, .65); }
+html[data-theme="dark"] input, html[data-theme="dark"] select, html[data-theme="dark"] textarea {
+  background: var(--bg); color: var(--fg); border-color: var(--line);
+}
+html[data-theme="dark"] .pamphlet { border-color: var(--line); }
+html[data-theme="dark"] img.avatar.photo { border-color: var(--panel); }
+
+/* 내 정보: 테마 고르기 */
+.theme-pick { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-pick button { flex: 1; min-width: 110px; }
+.theme-pick button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+html[data-theme="dark"] .theme-pick button.on { background: #6b5ad6; border-color: #6b5ad6; }

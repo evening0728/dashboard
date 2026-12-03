@@ -38,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <title>전체 장르 재분류</title>
+    <script src="theme.js"></script>
 </head>
 <body>
 

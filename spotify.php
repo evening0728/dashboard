@@ -1,6 +1,21 @@
 <?php
 require_once __DIR__ . '/spotify_config.php';
 
+// 복귀 주소(Redirect URI)를 지금 접속한 주소에 맞춰 고릅니다.
+//   spotify_config.php 에 $SPOTIFY_REDIRECT_URIS (여러 개)를 적어 두면, 그중 지금 주소(호스트)와 같은 것을 씁니다.
+//   예) ngrok 주소로 들어오면 ngrok 복귀 주소, 노트북에서 127.0.0.1:8080 으로 들어오면 127.0.0.1 복귀 주소
+//   ※ 여기 적은 주소는 Spotify 개발자 대시보드의 Redirect URIs 에도 글자 하나 다르지 않게 등록해야 합니다.
+if (!empty($SPOTIFY_REDIRECT_URIS) && is_array($SPOTIFY_REDIRECT_URIS)) {
+    $spHost = strtolower($_SERVER['HTTP_HOST'] ?? '');
+    foreach ($SPOTIFY_REDIRECT_URIS as $spUri) {
+        $p = parse_url($spUri);
+        if (strtolower(($p['host'] ?? '') . (isset($p['port']) ? ':' . $p['port'] : '')) === $spHost) {
+            $SPOTIFY_REDIRECT_URI = $spUri;
+            break;
+        }
+    }
+}
+
 const SP_CONSENT_VERSION = '2026-11-19-v1';
 
 /* Spotify 앱 설정 여부 */

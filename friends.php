@@ -43,6 +43,7 @@ $me = analyze($conn, $uid);
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>친구와 비교 - 음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body class="has-nav">
 <?php side_nav($conn, 'friends'); ?>

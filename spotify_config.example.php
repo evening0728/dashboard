@@ -9,6 +9,13 @@ $SPOTIFY_CLIENT_SECRET = '';
 // 스포티파이 대시보드의 "Redirect URIs" 에도 아래 주소를 글자 하나 다르지 않게 똑같이 등록해야 합니다.
 // localhost 는 스포티파이가 허용하지 않으므로 127.0.0.1 을 씁니다. (XAMPP 포트를 바꿨다면 127.0.0.1:8080 처럼 포트도 넣기)
 $SPOTIFY_REDIRECT_URI = 'https://plop-cloak-degraded.ngrok-free.dev/spotify_callback.php';
+// 접속 주소가 여러 개일 때: 지금 접속한 주소와 같은 것을 자동으로 씁니다. (Spotify 대시보드에도 둘 다 등록)
+//   - ngrok 고정 주소 (밖에서 접속)
+//   - 127.0.0.1:8080 (서버 노트북에서 직접 열 때. Spotify 는 localhost 대신 127.0.0.1 만 허용)
+$SPOTIFY_REDIRECT_URIS = [
+    'https://plop-cloak-degraded.ngrok-free.dev/spotify_callback.php',
+    'http://127.0.0.1:8080/spotify_callback.php',
+];
 
 // 아래 두 줄은 바꾸지 마세요. (테스트할 때만 쓰는 값)
 $SPOTIFY_ACCOUNTS_URL  = 'https://accounts.spotify.com';

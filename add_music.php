@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!doctype html><html lang="ko"><head><meta charset="utf-8"><title>음악 추가</title><link rel="stylesheet" href="style.css"></head>
+<script src="theme.js"></script>
 <body><div class="app"><div class="topbar"><a class="btn" href="result.php">결과로 돌아가기</a><b>DB 음악 추가 (개발용)</b></div>
 <div class="panel"><h2>음악 추가</h2><p><?= h($message) ?></p>
 <form method="post"><label class="field">제목<input name="title" required maxlength="100"></label>

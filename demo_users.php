@@ -179,6 +179,7 @@ foreach ($conn->query("SELECT name FROM users WHERE user_id LIKE '" . DEMO_LIKE 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>가상 사용자 - 음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body class="has-nav">
 <?php side_nav($conn, 'demo'); ?>

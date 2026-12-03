@@ -27,6 +27,7 @@ $genres = array_column($conn->query("SELECT genre FROM tracks GROUP BY genre ORD
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>청취 기록 추가 - 음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body class="has-nav">
 <?php side_nav($conn, 'add'); ?>

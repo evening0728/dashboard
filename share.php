@@ -39,6 +39,7 @@ if ($owner) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>공유받은 음악 분석</title>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body class="has-nav">
 <?php side_nav($conn, 'friends'); ?>

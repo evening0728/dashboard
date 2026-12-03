@@ -91,7 +91,8 @@
 | `history.php` | 내 청취 기록: 검색, 출처 필터, 30줄씩 페이지, 한 줄 삭제 |
 | `friends.php` | 친구와 비교: 내 링크 복사, 친구 링크 붙여 넣기, 최근 비교한 친구, 내 링크를 본 친구 (※ 사용자가 "해 보고 뺄지 정하자"고 한 기능) |
 | `share.php` | 공유 링크 화면(로그인 필요): 공유한 사람의 추천 아티스트 + 나와 일치도. 볼 때 share_views에 기록 |
-| `profile.php` | 내 정보: 연령대·성별 바꾸기 |
+| `profile.php` | 내 정보: 연령대·성별, 비밀번호 바꾸기(지금 비밀번호 확인, 4자 이상), 화면 테마 버튼 |
+| `theme.js` | 라이트·다크 테마. 모든 페이지 `<head>`에서 `style.css` 다음에 불러옴 (result.php는 Chart.js 다음). 선택은 localStorage `theme`('light'/'dark'/'auto'), `<html data-theme="dark">`를 붙임 |
 | `songs.php` | 곡 관리(관리자): CSV로 곡 넣기, 곡 정보 고치기, 가수별 장르 정하기, 장르 자동 조회 버튼(20명씩), 중복 곡 합치기, 가수 사진 |
 | `demo_users.php` | 가상 사용자 만들기·지우기(관리자), 만들기 전 확인 창 |
 | `reclassify_genres.php` | 모든 가수 장르 재조회 (관리자, 10분 가까이 걸리고 사이트가 멈춤 → 메뉴에 넣지 않음) |
@@ -177,6 +178,7 @@
 - **줄바꿈 주의:** 일부 파일은 CRLF(윈도우식)다 (result.php, upload.php, update_genres.php, import_lib.php, share.php, spotify_connect.php). 고칠 때 원래 줄바꿈을 유지해야 git에서 전체가 바뀐 것으로 보이지 않는다.
 - 가상 사용자 조건은 SQL에서 `user_id LIKE 'demo\_%'` (PHP 큰따옴표 문자열 안에서는 `"demo\\_%"`)
 - 관리자 확인: `is_admin($conn)` (세션이 아니라 DB를 봄)
+- **다크 모드:** 색은 style.css 맨 위 `:root` 변수(--bg, --panel, --fg, --muted, --line, --accent, --rank1~3, --sum, --bad)로 정한다. 새 CSS에 색을 직접 쓰면(#fff 등) 맨 아래 `html[data-theme="dark"]` 묶음에도 다크용 색을 추가해야 한다. 새 페이지를 만들면 `<head>`에 `<script src="theme.js"></script>`를 넣는다.
 - 오래 걸리는 작업은 php -S가 멈추므로 나눠서 처리 (예: 장르 조회 5명/20명씩)
 - **ngrok으로 들어온 요청도 REMOTE_ADDR이 127.0.0.1로 보인다.** "이 컴퓨터에서만" 쓰는 임시 스크립트는 `X-Forwarded-For` 헤더가 없을 때만 실행되게 해야 한다. 임시 스크립트는 `_backup/` 안에 두고, 다 쓰면 내용을 `<?php exit;`로 바꿔 둔다.
 
@@ -189,7 +191,7 @@
 - 하이브리드 추천, 플레이리스트, 공유(PNG·링크), 친구와 일치도
 - 곡 1,037곡 (기본 500곡 + 업로드로 추가된 곡), 유튜브 주소 없는 곡 13곡만 남음 (그중 3곡은 예시 CSV가 잘못 들어간 "Song Title" 같은 쓰레기 데이터 → 곡 관리에서 정리 필요)
 - 장르 자동 조회 (팀원 kangms12 작업) + 업로드 시 5명 제한
-- 왼쪽 메뉴(묶음), 내 분석 바로가기, 인기 차트, 내 청취 기록, 친구와 비교, 내 정보(연령대·성별), 또래 비교, 가상 사용자 80명
+- 왼쪽 메뉴(묶음), 내 분석 바로가기, 인기 차트, 내 청취 기록, 친구와 비교, 내 정보(연령대·성별·비밀번호·다크 모드), 또래 비교, 가상 사용자 80명
 - ngrok 고정 주소, 자동 배포
 
 ⚠️ 확인 필요:
@@ -197,7 +199,7 @@
 
 남은 일 (사용자가 직접 해야 하는 것):
 1. **스포티파이 Client Secret 교체**: 팀원 커밋으로 `spotify_config.example.php`에 실제 ID·Secret이 공개 저장소에 올라갔었다 → Spotify 대시보드에서 Rotate, example 파일은 빈칸(`''`)으로 되돌리기
-2. **스포티파이 Redirect URI**를 `https://plop-cloak-degraded.ngrok-free.dev/spotify_callback.php`로 Spotify 대시보드와 서버의 `spotify_config.php` 둘 다에 등록 (지금은 사라진 Cloudflare 주소로 되어 있어서 스포티파이 연결이 안 됨)
+2. **스포티파이 Redirect URI** 두 개를 Spotify 개발자 대시보드에 등록: `https://plop-cloak-degraded.ngrok-free.dev/spotify_callback.php`, `http://127.0.0.1:8080/spotify_callback.php` (서버의 `spotify_config.php`에는 `$SPOTIFY_REDIRECT_URIS`로 이미 넣어 둠. spotify.php가 지금 접속 주소에 맞는 것을 자동 선택)
 3. 친구와 비교 페이지를 남길지 결정
 4. 실제 사용자 모으기 (과 친구들에게 가입 → 연령대·성별 선택 → 곡 5곡 이상 고르기)
 5. 발표 전: 가상 사용자는 다시 만들지 말 것 (누를 때마다 추천 결과가 바뀜), 노트북 절전 끄고 전원 연결

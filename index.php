@@ -9,6 +9,7 @@ require 'db.php';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body>
 <div class="app">

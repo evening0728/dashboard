@@ -290,3 +290,15 @@
         padding: 12px 6px;
     }
 }
+/* 다크 모드 (theme.js 가 <html data-theme="dark"> 를 붙였을 때) */
+html[data-theme="dark"] .sp-page, html[data-theme="dark"] .sp-hero, html[data-theme="dark"] .sp-hero h1,
+html[data-theme="dark"] .sp-card h2, html[data-theme="dark"] .sp-policy dt { color: #ebe8f5; }
+html[data-theme="dark"] .sp-hero p, html[data-theme="dark"] .sp-steps li, html[data-theme="dark"] .sp-policy dd,
+html[data-theme="dark"] .sp-muted, html[data-theme="dark"] .sp-label, html[data-theme="dark"] .sp-table th { color: #a29db8; }
+html[data-theme="dark"] .sp-page a, html[data-theme="dark"] .sp-kicker { color: #a596f2; }
+html[data-theme="dark"] .sp-hero { background: #2a2546; }
+html[data-theme="dark"] .sp-card, html[data-theme="dark"] .sp-danger { background: #1e1b2b; border-color: #35304a; }
+html[data-theme="dark"] .sp-empty { background: #1a1726; }
+html[data-theme="dark"] .sp-alert { background: #3a3120; color: #f3dfa8; }
+html[data-theme="dark"] .sp-danger { color: #ff8a80; }
+html[data-theme="dark"] .sp-danger:hover { background: #3a1f24; }

@@ -258,6 +258,7 @@ foreach (array_merge(array_values($byVideo), array_values($byName)) as $g) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>곡 관리 - 음악 추천 대시보드</title>
 <link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
 </head>
 <body class="has-nav">
 <?php side_nav($conn, 'songs'); ?>

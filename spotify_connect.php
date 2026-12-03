@@ -51,6 +51,7 @@ $csrf = sp_csrf();
     <title>Spotify 연결 및 기록 관리</title>
 
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="spotify_connect.css?v=3">
 </head>
 <body class="has-nav">
