@@ -14,6 +14,7 @@
 4. 결과를 말할 때는 "무엇을 바꿨는지 → 화면에서 어떻게 보이는지 → 사용자가 할 일(명령어)" 순서로 짧게 정리한다.
 5. 비밀값(`config.php`, `spotify_config.php`의 내용, ngrok 토큰, Tailscale 키, 비밀번호)은 **절대 출력하거나 GitHub에 올리라고 하지 않는다.**
 6. 사용자가 고친 파일을 GitHub에 올릴 때는 아래 명령어를 안내한다. (노트북 PowerShell)
+   또는 노트북의 `_backup\push_now.bat`을 더블클릭하면 `git add -A` → 커밋(메시지는 `_backup\commit_msg.txt`) → pull → push 를 한 번에 하고 결과를 `_backup\push_log.txt`에 남긴다. (커밋 메시지 파일을 먼저 고쳐 둘 것)
    ```
    cd C:\xampp\htdocs\music-dashboard
    git add -A
@@ -51,6 +52,7 @@
   - 한 달 1GB, 2만 요청 한도
 - 서버 켜기: XAMPP에서 MySQL Start → `서버열기_ngrok.bat` 더블클릭 → 검은 창 2개(PHP, ngrok)를 닫지 않는다.
 - 예전 방식 `서버열기.bat`(Cloudflare 임시 주소)은 더 이상 쓰지 않는다.
+- **학교 네트워크(학교 데스크톱)는 ngrok 주소를 차단한다.** 발표는 서버 노트북에서 `http://127.0.0.1:8080`으로 직접 시연하고, 다른 사람은 휴대폰 데이터로 접속하도록 안내한다. (VPN 등으로 학교 차단을 우회하라고 권하지 않는다)
 - 2026-12-03에 MySQL 권한 테이블(mysql/db)이 손상되어 XAMPP 백업으로 복구한 적이 있다. (원본은 `C:\xampp\mysql\corrupt_backup_1203`) 그 뒤로 `db.php`는 설정 계정이 안 되면 root(비밀번호 없음)로 접속한다.
 
 ---
@@ -184,7 +186,7 @@
 
 ---
 
-## 8. 지금 상태 (2026-12-03 새벽 기준)
+## 8. 지금 상태 (2026-12-03 오전 기준, GitHub 커밋 b1fffa4 이후)
 
 완료:
 - 여러 플랫폼 기록 업로드, 곡 고르기, 업로드 결과 카드, 대기 화면
@@ -194,12 +196,13 @@
 - 왼쪽 메뉴(묶음), 내 분석 바로가기, 인기 차트, 내 청취 기록, 친구와 비교, 내 정보(연령대·성별·비밀번호·다크 모드), 또래 비교, 가상 사용자 80명
 - ngrok 고정 주소, 자동 배포
 
-⚠️ 확인 필요:
-- **2026-12-03 새벽에 노트북에서 직접 고친 파일들이 아직 GitHub에 push되지 않았을 수 있다.** (위 7번 deploy 주의 참고) 혹시 사라졌다면 `_backup/pending_1203/` 폴더에 복사본이 있다.
+- 내 정보: 비밀번호 바꾸기, 다크 모드(theme.js)
+- 스포티파이 복귀 주소: Spotify 대시보드 'My Spotify App'에 ngrok 주소와 `http://127.0.0.1:8080/spotify_callback.php` 등록 완료. 서버 `spotify_config.php`의 `$SPOTIFY_REDIRECT_URIS`에도 둘 다 있음. 개발 모드 허용 사용자 3/5명 (박준열, 권아영, 김민성)
+- 12-03 작업분은 모두 GitHub에 push 완료 (8754b61, b1fffa4)
 
 남은 일 (사용자가 직접 해야 하는 것):
-1. **스포티파이 Client Secret 교체**: 팀원 커밋으로 `spotify_config.example.php`에 실제 ID·Secret이 공개 저장소에 올라갔었다 → Spotify 대시보드에서 Rotate, example 파일은 빈칸(`''`)으로 되돌리기
-2. **스포티파이 Redirect URI** 두 개를 Spotify 개발자 대시보드에 등록: `https://plop-cloak-degraded.ngrok-free.dev/spotify_callback.php`, `http://127.0.0.1:8080/spotify_callback.php` (서버의 `spotify_config.php`에는 `$SPOTIFY_REDIRECT_URIS`로 이미 넣어 둠. spotify.php가 지금 접속 주소에 맞는 것을 자동 선택)
+1. **스포티파이 Client Secret 교체**: 팀원 커밋으로 실제 Secret이 공개 저장소 기록에 남아 있다 → Spotify 대시보드에서 Rotate 후 서버 `spotify_config.php`(와 팀원 컴퓨터 설정) 갱신. (example 파일은 이미 빈칸으로 되돌림)
+2. (완료) 스포티파이 Redirect URI 등록. spotify.php가 `$SPOTIFY_REDIRECT_URIS` 중 지금 접속 주소에 맞는 것을 자동 선택
 3. 친구와 비교 페이지를 남길지 결정
 4. 실제 사용자 모으기 (과 친구들에게 가입 → 연령대·성별 선택 → 곡 5곡 이상 고르기)
 5. 발표 전: 가상 사용자는 다시 만들지 말 것 (누를 때마다 추천 결과가 바뀜), 노트북 절전 끄고 전원 연결
