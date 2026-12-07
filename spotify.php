@@ -129,6 +129,43 @@ function spotify_http($method, $url, $headers = [], $body = null) {
     }
 
     $data = json_decode($raw, true);
+    /* HTTP 400의 오류 종류만 안전하게 표시 */
+if ($status === 400) {
+    $error = is_array($data) ? ($data['error'] ?? '') : '';
+
+    if (is_array($error)) {
+        $error = '';
+    }
+
+    $reasons = [
+        'invalid_client' =>
+            '앱 인증 정보를 확인해야 합니다. Client ID와 Client Secret이 같은 앱의 현재 값인지 확인해 주세요.',
+        'invalid_grant' =>
+            '인증 코드 또는 갱신 토큰이 거부되었습니다. 인증 코드 만료·재사용 여부와 로그인 요청/토큰 요청의 복귀 주소 일치를 확인해야 합니다.',
+        'invalid_request' =>
+            '요청에 필요한 값이 빠졌거나 요청 형식이 올바르지 않습니다.',
+        'unauthorized_client' =>
+            '이 앱에 해당 인증 방식이 허용되지 않았습니다.',
+        'unsupported_grant_type' =>
+            '지원하지 않는 토큰 발급 방식입니다.',
+        'invalid_scope' =>
+            '요청한 접근 권한을 확인해야 합니다.',
+    ];
+
+    $reason = is_string($error)
+        ? ($reasons[$error] ?? '추가 오류 확인이 필요합니다.')
+        : '추가 오류 확인이 필요합니다.';
+
+    $errorCode = is_string($error) && isset($reasons[$error])
+        ? $error
+        : 'unknown_error';
+
+    throw new RuntimeException(
+        'Spotify 요청 실패 (HTTP 400 / '
+        . $errorCode . '): ' . $reason,
+        400
+    );
+}
 
     if ($status === 401) {
         throw new RuntimeException(
