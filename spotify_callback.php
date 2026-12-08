@@ -63,6 +63,9 @@ try {
     $conn->begin_transaction();
 
     try {
+        sp_analysis_user_lock($conn, $uid);
+        sp_analysis_delete($conn, $uid);
+
         /*
          * 다른 Spotify 계정으로 재연결할 수 있으므로
          * 이전 Spotify 전용 기록을 정리합니다.

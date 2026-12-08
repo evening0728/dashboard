@@ -26,6 +26,8 @@ try {
         $conn->begin_transaction();
 
         try {
+            sp_analysis_user_lock($conn, $uid);
+
             /* 이번 기능에서 저장한 본인의 데이터 삭제 */
             foreach (
                 ['spotify_user_history', 'spotify_user_links']
@@ -50,18 +52,7 @@ try {
             $stmt->bind_param('s', $uid);
             $stmt->execute();
 
-            /* 이전 버전에서 가져온 본인 Spotify 기록만 삭제 */
-            $stmt = $conn->prepare("
-                DELETE FROM plays
-                WHERE user_id = ?
-                  AND (
-                    source_key LIKE 'sp:%'
-                    OR source_key LIKE 'sptop:%'
-                  )
-            ");
-
-            $stmt->bind_param('s', $uid);
-            $stmt->execute();
+            sp_analysis_delete($conn, $uid);
 
             $conn->commit();
         } catch (Throwable $e) {

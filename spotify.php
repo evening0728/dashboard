@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/spotify_config.php';
+require_once __DIR__ . '/spotify_analysis.php';
 
 // 복귀 주소(Redirect URI)를 지금 접속한 주소에 맞춰 고릅니다.
 //   spotify_config.php 에 $SPOTIFY_REDIRECT_URIS (여러 개)를 적어 두면, 그중 지금 주소(호스트)와 같은 것을 씁니다.
@@ -16,7 +17,7 @@ if (!empty($SPOTIFY_REDIRECT_URIS) && is_array($SPOTIFY_REDIRECT_URIS)) {
     }
 }
 
-const SP_CONSENT_VERSION = '2026-11-19-v1';
+const SP_CONSENT_VERSION = '2026-12-08-analysis-v2';
 
 /* Spotify 앱 설정 여부 */
 function spotify_ready() {
@@ -310,6 +311,7 @@ function spotify_access_token($conn, $uid) {
 
 /* 최근 기록을 본인 전용 테이블에 저장 */
 function spotify_sync($conn, $uid, $token) {
+    $expectedLink = sp_user($conn, $uid);
     $data = spotify_get(
         '/me/player/recently-played?limit=50',
         $token
@@ -322,60 +324,10 @@ function spotify_sync($conn, $uid, $token) {
     }
 
     $rows = sp_rows($data['items']);
-    $newCount = 0;
-
-    $conn->begin_transaction();
-
-    try {
-        $stmt = $conn->prepare("
-            INSERT INTO spotify_user_history
-                (user_id, event_key, track_id, title, artist, played_at)
-            VALUES (?, ?, ?, ?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-                title = VALUES(title),
-                artist = VALUES(artist)
-        ");
-
-        foreach ($rows as $row) {
-            $stmt->bind_param(
-                'ssssss',
-                $uid,
-                $row['key'],
-                $row['id'],
-                $row['title'],
-                $row['artist'],
-                $row['time']
-            );
-
-            $stmt->execute();
-
-            if ($stmt->affected_rows === 1) {
-                $newCount++;
-            }
-        }
-
-        $stamp = $conn->prepare(
-            'UPDATE spotify_user_links
-             SET synced_at = UTC_TIMESTAMP()
-             WHERE user_id = ?'
-        );
-
-        $stamp->bind_param('s', $uid);
-        $stamp->execute();
-
-        $conn->commit();
-    } catch (Throwable $e) {
-        $conn->rollback();
-        throw $e;
-    }
-
-    if (!$rows) {
-        return '가져올 최근 청취 기록이 없어요. Spotify에서 음악을 들은 후 다시 시도해 주세요.';
-    }
-
-    return '최근 기록을 확인했어요. 새 기록 '
-        . $newCount
-        . '건을 저장했고 같은 기록은 중복 저장하지 않았어요.';
+    $saved = sp_store_history($conn, $uid, $rows, $expectedLink);
+    return '최근 기록을 확인했어요. 새 기록 ' . $saved['new']
+        . '건을 저장했고 분석에 ' . $saved['analysis']
+        . '건을 새로 반영했어요. 내 분석·청취 차트에서 확인해 주세요.';
 }
 
 /* DB의 UTC 시간을 한국 시간으로 표시 */
